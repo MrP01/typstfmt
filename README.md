@@ -62,6 +62,10 @@ If I get the formatter fever again I'll probably try contributing to https://git
   experimental_args_breaking_consecutive = false
   line_wrap = true
   ```
+
+  Without such a file, the global config applies (`--get-global-config-path`), overridden by
+  `tinymist.formatterPrintWidth`, `tinymist.formatterIndentSize` and `tinymist.formatterProseWrap`
+  from the VS Code user settings and then `.vscode/settings.json` in the current directory.
 - Disable the formatting by surrounding code with `// typstfmt::off` and `//
   typstfmt::on`. (Experimental and broken)
 

@@ -5,9 +5,11 @@ use std::{
     ffi::OsString,
     fs::File,
     io::{stdin, stdout, Read, Write},
+    path::Path,
 };
 
 use lexopt::prelude::*;
+use serde::Deserialize;
 use typstfmt::{format, Config};
 
 const VERSION: &str = env!("TYPSTFMT_VERSION");
@@ -36,6 +38,54 @@ Options:
         --get-global-config-path    Prints the path of the global configuration file.
         -C, --make-default-config   Create a default config file at typstfmt.toml
 "#;
+
+/// The formatter preferences of the tinymist extension in a VS Code `settings.json`.
+#[derive(Deserialize)]
+struct VscodeSettings {
+    #[serde(rename = "tinymist.formatterPrintWidth")]
+    print_width: Option<usize>,
+    #[serde(rename = "tinymist.formatterIndentSize")]
+    indent_size: Option<usize>,
+    #[serde(rename = "tinymist.formatterProseWrap")]
+    prose_wrap: Option<ProseWrap>,
+}
+
+/// tinymist accepts `"none"`, `"fill"`, `"sentence"` and the older boolean form.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum ProseWrap {
+    Bool(bool),
+    Mode(String),
+}
+
+impl VscodeSettings {
+    /// Overrides only what is set, like tinymist does: any mode but "none" wraps.
+    fn apply(self, config: &mut Config) {
+        if let Some(width) = self.print_width {
+            config.max_line_length = width;
+        }
+        if let Some(indent) = self.indent_size {
+            config.indent_space = indent;
+        }
+        match self.prose_wrap {
+            Some(ProseWrap::Bool(wrap)) => config.line_wrap = wrap,
+            Some(ProseWrap::Mode(mode)) => config.line_wrap = mode != "none",
+            None => {}
+        }
+    }
+}
+
+/// Overlays the settings file at `path`, if there is one. VS Code allows comments and
+/// trailing commas in it, hence json5.
+fn apply_vscode_settings(path: &Path, config: &mut Config) {
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return;
+    };
+    match json5::from_str::<VscodeSettings>(&text) {
+        Ok(settings) => settings.apply(config),
+        Err(e) => eprintln!("Warning! Ignoring VS Code settings {}: {e}", path.display()),
+    }
+}
 
 enum Inputs {
     Stdin,
@@ -250,12 +300,18 @@ fn main() -> Result<(), lexopt::Error> {
         } else {
             let config_path = confy::get_configuration_file_path(APP_NAME, APP_NAME)
                 .unwrap_or_else(|e| panic!("Error loading global configuration file: {e}"));
-            confy::load(APP_NAME, APP_NAME).unwrap_or_else(|e| {
+            let mut config = confy::load(APP_NAME, APP_NAME).unwrap_or_else(|e| {
                 panic!(
                     "Error loading global configuration file at {}: {e}",
                     config_path.display()
                 )
-            })
+            });
+            // <config dir>/typstfmt/typstfmt.toml -> <config dir>/Code/User/settings.json
+            if let Some(config_dir) = config_path.ancestors().nth(2) {
+                apply_vscode_settings(&config_dir.join("Code/User/settings.json"), &mut config);
+            }
+            apply_vscode_settings(Path::new(".vscode/settings.json"), &mut config);
+            config
         }
     };
 
@@ -285,5 +341,41 @@ fn main() -> Result<(), lexopt::Error> {
         Ok(())
     } else {
         std::process::exit(exit_status);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn applied(text: &str) -> Config {
+        let mut config = Config::default();
+        json5::from_str::<VscodeSettings>(text)
+            .unwrap()
+            .apply(&mut config);
+        config
+    }
+
+    #[test]
+    fn vscode_settings() {
+        let config = applied(
+            r#"{
+                // a comment
+                "editor.rulers": [120],
+                "tinymist.formatterPrintWidth": 100,
+                "tinymist.formatterIndentSize": 4,
+                "tinymist.formatterProseWrap": "none",
+            }"#,
+        );
+        assert_eq!(config.max_line_length, 100);
+        assert_eq!(config.indent_space, 4);
+        assert!(!config.line_wrap);
+
+        assert!(applied(r#"{"tinymist.formatterProseWrap": "sentence"}"#).line_wrap);
+        assert!(!applied(r#"{"tinymist.formatterProseWrap": false}"#).line_wrap);
+        assert_eq!(
+            applied(r#"{"tinymist.formatterPrintWidth": null}"#),
+            Config::default()
+        );
     }
 }
