@@ -1,5 +1,8 @@
 # Latest
 
+- feat: add `keep_source_breaks` (off by default) to keep multi-line arguments broken and `table`/`grid` rows
+  together as in the source
+
 # Release 0.12.0
 
 - fix!: long (and maybe short) parameters are again laid out one per line

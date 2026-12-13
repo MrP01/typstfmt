@@ -7,6 +7,8 @@ use crate::utils::{get_next_ignoring, next_is_ignoring, Btype};
 /// format args using [format_args_tight] or [format_args_breaking] depending on the context.
 /// - if number of args is 0, format tight.
 /// - if line gets above max_length - 7 in tight mode, format breaking. (see TODO: why plus 7)
+/// - if it spans multiple lines anyway and the source breaks after the opening paren, format breaking
+///   (only with `keep_source_breaks`).
 pub(crate) fn format_args(parent: &LinkedNode, children: &[String], ctx: &mut Ctx) -> String {
     // check if any children is markup and contains a linebreak, if so, breaking
     // let mut res = vec![];
@@ -57,7 +59,48 @@ pub(crate) fn format_args(parent: &LinkedNode, children: &[String], ctx: &mut Ct
     if utils::max_line_length(&res) + 7 >= ctx.config.max_line_length {
         return format_args_breaking(parent, children, ctx);
     }
+    let keeps_break = ctx.config.keep_source_breaks
+        && parent.kind() != Parenthesized
+        && parent
+            .children()
+            .find(|c| c.kind() == LeftParen)
+            .is_some_and(|paren| is_followed_by_newline(&paren));
+    if keeps_break && res.contains('\n') {
+        return format_args_breaking(parent, children, ctx);
+    }
     res
+}
+
+fn is_followed_by_newline(node: &LinkedNode) -> bool {
+    utils::next_sibling_or_trivia(node)
+        .is_some_and(|n| n.kind() == Space && n.text().contains('\n'))
+}
+
+/// whether these are the arguments of `table`, `grid` or one of their elements, e.g. `table.header`.
+fn is_table_args(args: &LinkedNode) -> bool {
+    args.kind() == Args
+        && args
+            .parent()
+            .filter(|call| call.kind() == FuncCall)
+            .and_then(|call| call.children().next())
+            .is_some_and(|callee| {
+                let name = callee.get().clone().into_text();
+                matches!(name.split('.').next(), Some("table" | "grid"))
+            })
+}
+
+/// whether the cells around this comma share a line in the source and still fit on one.
+fn keeps_row(comma: &LinkedNode, children: &[String], res: &str, ctx: &Ctx) -> bool {
+    let is_cell = |n: &LinkedNode| !matches!(n.kind(), Named | LineComment | BlockComment);
+    !is_followed_by_newline(comma)
+        && utils::get_prev_ignoring(comma, &[Space]).is_some_and(|n| is_cell(&n))
+        && get_next_ignoring(comma, &[Space]).is_some_and(|next| {
+            let width = utils::last_line_length(res)
+                + ", ".len()
+                + utils::first_line_length(&children[next.index()])
+                + ",".len();
+            is_cell(&next) && width <= ctx.config.max_line_length
+        })
 }
 
 pub(crate) fn format_args_tight(
@@ -127,6 +170,12 @@ pub(crate) fn format_args_breaking(
     let is_block_math = utils::block_type(parent) == Btype::Math;
     let is_parenthesized = parent.kind() == Parenthesized;
     let mut missing_trailing_comma = !(is_parenthesized || is_block_math);
+    // a table written on a single line has no rows to keep
+    let has_rows = ctx.config.keep_source_breaks
+        && is_table_args(parent)
+        && parent
+            .children()
+            .any(|c| c.kind() == Space && c.text().contains('\n'));
     // only used with experimental flag in config for now
     let mut consecutive_items = 0;
 
@@ -195,6 +244,8 @@ pub(crate) fn format_args_breaking(
                     // no indent
                     ctx.push_raw_in(s, &mut res);
                     ctx.push_raw_in("\n", &mut res);
+                } else if has_rows && keeps_row(&node, children, &res, ctx) {
+                    ctx.push_raw_in(", ", &mut res);
                 } else if !(ctx.config.experimental_args_breaking_consecutive || is_block_math)
                     || consecutive_items >= 3
                     || s.contains('\n')

@@ -11,6 +11,9 @@ pub struct Config {
     pub experimental_args_breaking_consecutive: bool,
     /// If enabled, reflows prose to `max_line_length`. Code is broken either way.
     pub line_wrap: bool,
+    /// If enabled, multi-line arguments stay broken if the source breaks after the
+    /// opening parenthesis, and `table`/`grid` cells sharing a line stay together.
+    pub keep_source_breaks: bool,
 }
 
 impl Default for Config {
@@ -22,6 +25,7 @@ impl Default for Config {
             max_line_length: 120,
             line_wrap: false,
             experimental_args_breaking_consecutive: false,
+            keep_source_breaks: false,
         }
     }
 }

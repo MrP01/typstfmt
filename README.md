@@ -61,9 +61,13 @@ If I get the formatter fever again I'll probably try contributing to https://git
   max_line_length = 120
   experimental_args_breaking_consecutive = false
   line_wrap = false
+  keep_source_breaks = false
   ```
 
   `max_line_length` applies to code; prose is only reflowed to it with `line_wrap = true`.
+
+  With `keep_source_breaks = true`, arguments spanning multiple lines stay broken if you put a newline after the
+  opening parenthesis, and `table`/`grid` cells you put on the same line stay together. tinymist has no such setting.
 
   Without such a file, the global config applies if it exists (`--get-global-config-path`), overridden by
   `tinymist.formatterPrintWidth`, `tinymist.formatterIndentSize` and `tinymist.formatterProseWrap`

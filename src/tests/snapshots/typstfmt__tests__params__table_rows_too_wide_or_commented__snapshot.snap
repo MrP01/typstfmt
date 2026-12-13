@@ -1,0 +1,6 @@
+---
+source: src/tests/params.rs
+description: "INPUT\n===\n\"#table(columns: 2, stroke: none,\\n  [a], [b], // first row\\n  [a rather long cell], [another rather long cell],\\n)\"\n===\n#table(columns: 2, stroke: none,\n  [a], [b], // first row\n  [a rather long cell], [another rather long cell],\n)\n===\nFORMATTED\n===\n#table(\n  columns: 2,\n  stroke: none,\n  [a], [b], // first row\n  [a rather long cell],\n  [another rather long cell],\n)"
+expression: formatted
+---
+"#table(\n  columns: 2,\n  stroke: none,\n  [a], [b], // first row\n  [a rather long cell],\n  [another rather long cell],\n)"

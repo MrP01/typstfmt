@@ -134,3 +134,36 @@ make_test!(
   touying-slide(self: self, body)
 })"#
 );
+
+test_eq!(
+    table_rows_in_figure,
+    "#figure(
+  table(
+    columns: 3,
+    stroke: none,
+    table.hline(),
+    table.header[*Model*][*Parameters*][*Accuracy*],
+    table.hline(stroke: 0.5pt),
+    [xEEGNet], [168], [0.62],
+    [EEGNet], [3 k], [0.66],
+    table.hline(),
+  ),
+  caption: [Results on the test set.],
+) <tab:results>",
+    Config {
+        keep_source_breaks: true,
+        ..Default::default()
+    }
+);
+make_test!(
+    table_rows_too_wide_or_commented,
+    "#table(columns: 2, stroke: none,
+  [a], [b], // first row
+  [a rather long cell], [another rather long cell],
+)",
+    Config {
+        max_line_length: 40,
+        keep_source_breaks: true,
+        ..Default::default()
+    }
+);
