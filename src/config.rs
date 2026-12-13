@@ -9,6 +9,7 @@ pub struct Config {
     /// If enabled, when breaking arguments, it will try to keep more on one
     /// line.
     pub experimental_args_breaking_consecutive: bool,
+    /// If enabled, reflows prose to `max_line_length`. Code is broken either way.
     pub line_wrap: bool,
 }
 
@@ -17,8 +18,9 @@ impl Default for Config {
         Self {
             // this being strictly > to 1 is assumed.
             indent_space: 2,
-            max_line_length: 80,
-            line_wrap: true,
+            // these two match the defaults of the tinymist extension.
+            max_line_length: 120,
+            line_wrap: false,
             experimental_args_breaking_consecutive: false,
         }
     }

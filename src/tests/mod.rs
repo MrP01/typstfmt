@@ -45,7 +45,15 @@ fn init() {
 /// way to allow it to be able to run test for these snippets too.
 macro_rules! make_test {
     ($test_name:ident, $input:expr $(,)?) => {
-        make_test!($test_name, $input, Config::default());
+        make_test!(
+            $test_name,
+            $input,
+            Config {
+                line_wrap: true,
+                max_line_length: 80,
+                ..Default::default()
+            }
+        );
     };
     ($test_name:ident, $input:expr, $config:expr $(,)?) => {
         mod $test_name {

@@ -58,12 +58,14 @@ If I get the formatter fever again I'll probably try contributing to https://git
   The following lines show the contents of a simple `typstfmt.toml` file:
   ```toml
   indent_space = 2
-  max_line_length = 80
+  max_line_length = 120
   experimental_args_breaking_consecutive = false
-  line_wrap = true
+  line_wrap = false
   ```
 
-  Without such a file, the global config applies (`--get-global-config-path`), overridden by
+  `max_line_length` applies to code; prose is only reflowed to it with `line_wrap = true`.
+
+  Without such a file, the global config applies if it exists (`--get-global-config-path`), overridden by
   `tinymist.formatterPrintWidth`, `tinymist.formatterIndentSize` and `tinymist.formatterProseWrap`
   from the VS Code user settings and then `.vscode/settings.json` in the current directory.
 - Disable the formatting by surrounding code with `// typstfmt::off` and `//

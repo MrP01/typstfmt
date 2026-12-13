@@ -300,12 +300,17 @@ fn main() -> Result<(), lexopt::Error> {
         } else {
             let config_path = confy::get_configuration_file_path(APP_NAME, APP_NAME)
                 .unwrap_or_else(|e| panic!("Error loading global configuration file: {e}"));
-            let mut config = confy::load(APP_NAME, APP_NAME).unwrap_or_else(|e| {
-                panic!(
-                    "Error loading global configuration file at {}: {e}",
-                    config_path.display()
-                )
-            });
+            // confy::load would create the file if it is missing.
+            let mut config = if config_path.exists() {
+                confy::load(APP_NAME, APP_NAME).unwrap_or_else(|e| {
+                    panic!(
+                        "Error loading global configuration file at {}: {e}",
+                        config_path.display()
+                    )
+                })
+            } else {
+                Config::default()
+            };
             // <config dir>/typstfmt/typstfmt.toml -> <config dir>/Code/User/settings.json
             if let Some(config_dir) = config_path.ancestors().nth(2) {
                 apply_vscode_settings(&config_dir.join("Code/User/settings.json"), &mut config);
